@@ -101,26 +101,26 @@ test(
 		$framework->enqueue_assets( 'toplevel_page_rl-test-settings' );
 
 		$handles = array_column( $GLOBALS['rl_of_enqueued_scripts'], 'handle' );
-		assert_true( in_array( 'rl-test-settings-sweetalert2', $handles, true ), 'SweetAlert2 handle must be scoped to the options page.' );
-		assert_true( in_array( 'rl-test-settings-tippy', $handles, true ) );
-		assert_true( in_array( 'rl-test-settings-popper', $handles, true ) );
+		assert_true( in_array( 'rl_of_rl_test_settings-sweetalert2', $handles, true ), 'SweetAlert2 handle must be scoped to the options page.' );
+		assert_true( in_array( 'rl_of_rl_test_settings-tippy', $handles, true ) );
+		assert_true( in_array( 'rl_of_rl_test_settings-popper', $handles, true ) );
 		assert_false( in_array( 'sweetalert2', $handles, true ), 'Unprefixed handle must not be registered.' );
 
 		$styles = array_column( $GLOBALS['rl_of_enqueued_styles'], 0 );
-		assert_true( in_array( 'rl-test-settings-sweetalert2', $styles, true ) );
-		assert_true( in_array( 'rl-test-settings-tippy', $styles, true ) );
+		assert_true( in_array( 'rl_of_rl_test_settings-sweetalert2', $styles, true ) );
+		assert_true( in_array( 'rl_of_rl_test_settings-tippy', $styles, true ) );
 
 		$framework_script = null;
 		foreach ( $GLOBALS['rl_of_enqueued_scripts'] as $script ) {
-			if ( 'rl-test-settings-framework' === $script['handle'] ) {
+			if ( 'rl_of_rl_test_settings-framework' === $script['handle'] ) {
 				$framework_script = $script;
 			}
 		}
 		assert_true( null !== $framework_script );
-		assert_true( in_array( 'rl-test-settings-sweetalert2', $framework_script['deps'], true ) );
-		assert_true( in_array( 'rl-test-settings-tippy', $framework_script['deps'], true ) );
+		assert_true( in_array( 'rl_of_rl_test_settings-sweetalert2', $framework_script['deps'], true ) );
+		assert_true( in_array( 'rl_of_rl_test_settings-tippy', $framework_script['deps'], true ) );
 
-		$localized = $GLOBALS['rl_of_localized']['rl-test-settings-framework']['rlFramework'];
+		$localized = $GLOBALS['rl_of_localized']['rl_of_rl_test_settings-framework']['rlFramework'];
 		assert_same( $framework->provider_action(), $localized['provider_action'] );
 		assert_same( $framework->validate_action(), $localized['validate_action'] );
 		assert_contains( 'rl_test_settings', $localized['provider_action'] );
@@ -138,7 +138,7 @@ test(
 		$handles = array_column( $GLOBALS['rl_of_enqueued_scripts'], 'handle' );
 		assert_true( in_array( 'acme-settings-sweetalert2', $handles, true ) );
 		assert_true( in_array( 'acme-settings-tippy', $handles, true ) );
-		assert_false( in_array( 'rl-test-settings-sweetalert2', $handles, true ), 'Default prefix must not leak when overridden.' );
+		assert_false( in_array( 'rl_of_rl_test_settings-sweetalert2', $handles, true ), 'Default prefix must not leak when overridden.' );
 
 		$tippy = null;
 		foreach ( $GLOBALS['rl_of_enqueued_scripts'] as $script ) {
@@ -157,13 +157,6 @@ test(
 		rl_of_reset_state();
 		$GLOBALS['rl_of_hooks'] = [];
 
-		// Simulate a fresh request: the legacy-endpoint guard is per request.
-		$flag = new ReflectionProperty( RL_Options_Framework::class, 'legacy_ajax_registered' );
-		if ( PHP_VERSION_ID < 80100 ) {
-			$flag->setAccessible( true );
-		}
-		$flag->setValue( null, false );
-
 		$first = new RL_Options_Framework( [ 'option_name' => 'first_settings', 'page_slug' => 'first-settings' ] );
 		$first->init();
 		$second = new RL_Options_Framework( [ 'option_name' => 'second_settings', 'page_slug' => 'second-settings' ] );
@@ -180,13 +173,19 @@ test(
 		assert_true( in_array( 'wp_ajax_' . $second->provider_action(), $hooks, true ) );
 		assert_false( $first->provider_action() === $second->provider_action() );
 
+		assert_true( in_array( 'wp_ajax_' . $first->ajax_action(), $hooks, true ) );
+		assert_true( in_array( 'wp_ajax_' . $second->ajax_action(), $hooks, true ) );
+		assert_false( $first->ajax_action() === $second->ajax_action(), 'Two hosts must not share the save action.' );
+		assert_false( $first->nonce_action() === $second->nonce_action(), 'Two hosts must not share a nonce action.' );
+		assert_same( 'rl_of_first_settings_save', $first->ajax_action() );
+
 		$legacy = array_filter(
 			$hooks,
 			static function ( $hook ) {
 				return 'wp_ajax_rl_options_framework_field_options' === $hook;
 			}
 		);
-		assert_same( 1, count( $legacy ), 'Legacy endpoint must only be registered once.' );
+		assert_same( 2, count( $legacy ), 'Every instance must listen on the shared endpoint so none answers for another host.' );
 	}
 );
 
@@ -232,7 +231,7 @@ test(
 
 		$framework_script = null;
 		foreach ( $GLOBALS['rl_of_enqueued_scripts'] as $script ) {
-			if ( 'rl-test-settings-framework' === $script['handle'] ) {
+			if ( 'rl_of_rl_test_settings-framework' === $script['handle'] ) {
 				$framework_script = $script;
 				break;
 			}
@@ -263,11 +262,11 @@ test(
 		$framework->enqueue_assets( 'toplevel_page_rl-test-settings' );
 
 		$handles = array_column( $GLOBALS['rl_of_enqueued_scripts'], 'handle' );
-		assert_true( in_array( 'rl-test-settings-rl-logger', $handles, true ), 'Logger must be enqueued in debug mode.' );
+		assert_true( in_array( 'rl_of_rl_test_settings-rl-logger', $handles, true ), 'Logger must be enqueued in debug mode.' );
 
 		foreach ( $GLOBALS['rl_of_enqueued_scripts'] as $script ) {
-			if ( 'rl-test-settings-framework' === $script['handle'] ) {
-				assert_true( in_array( 'rl-test-settings-rl-logger', $script['deps'], true ), 'Debug build must depend on the logger.' );
+			if ( 'rl_of_rl_test_settings-framework' === $script['handle'] ) {
+				assert_true( in_array( 'rl_of_rl_test_settings-rl-logger', $script['deps'], true ), 'Debug build must depend on the logger.' );
 				return;
 			}
 		}
@@ -287,66 +286,6 @@ test(
 		assert_contains( 'toast: true', $js );
 		assert_contains( 'function setButtonBusy(', $js );
 		assert_contains( 'isSaving = true', $js, 'Concurrent submits must be guarded.' );
-	}
-);
-
-test(
-	'a second bundled copy reports the conflict instead of loading silently',
-	function () {
-		$root = dirname( __DIR__ );
-		$temp = rtrim( sys_get_temp_dir(), '/' ) . '/rlof-copies-' . uniqid();
-
-		$copy = static function ( string $from, string $to ) use ( &$copy ): void {
-			if ( is_dir( $from ) ) {
-				if ( ! is_dir( $to ) ) {
-					mkdir( $to, 0777, true );
-				}
-				foreach ( scandir( $from ) ?: [] as $entry ) {
-					if ( in_array( $entry, [ '.', '..', '.git', '.history', 'assets', 'demo', 'tests', 'vendor' ], true ) ) {
-						continue;
-					}
-					$copy( $from . '/' . $entry, $to . '/' . $entry );
-				}
-				return;
-			}
-			copy( $from, $to );
-		};
-
-		$remove = static function ( string $path ) use ( &$remove ): void {
-			if ( is_dir( $path ) ) {
-				foreach ( scandir( $path ) ?: [] as $entry ) {
-					if ( '.' !== $entry && '..' !== $entry ) {
-						$remove( $path . '/' . $entry );
-					}
-				}
-				rmdir( $path );
-				return;
-			}
-			unlink( $path );
-		};
-
-		try {
-			$copy( $root, $temp . '/a' );
-			$copy( $root, $temp . '/b' );
-
-			$probe = $temp . '/probe.php';
-			file_put_contents(
-				$probe,
-				"<?php\ndefine('ABSPATH', '/');\n"
-				. "\$GLOBALS['fired'] = [];\n"
-				. "function do_action(...\$args) { \$GLOBALS['fired'][] = \$args[0] . ':' . (\$args[1] ?? ''); }\n"
-				. "require " . var_export( $temp . '/a/main.php', true ) . ";\n"
-				. "require " . var_export( $temp . '/b/main.php', true ) . ";\n"
-				. "echo implode(',', \$GLOBALS['fired']);\n"
-			);
-
-			$output = (string) shell_exec( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( $probe ) . ' 2>&1' );
-
-			assert_contains( 'rl_options_framework_duplicate_copy', $output, 'A skipped copy must fire the conflict action.' );
-			assert_contains( 'another copy is already loaded', $output, 'The conflict must name the copy that won.' );
-		} finally {
-			$remove( $temp );
-		}
 	}
 );
 

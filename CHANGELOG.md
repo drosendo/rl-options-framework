@@ -4,6 +4,89 @@ All notable changes to the RL Options Framework are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.6.0] - 2026-11-11
+
+Bundled copies of the library now coexist safely: the newest copy of a major line always loads, and
+two plugins can share one site without touching each other's AJAX actions, assets, caches or REST
+routes.
+
+### Added
+
+- **Copy loader (`class-rl-options-framework-loader.php`).** Every bundled copy registers itself at
+  include time and the winner is chosen once, on `plugins_loaded` (priority `-1000`), as the highest
+  version of its family. Load order no longer decides which build runs; a copy that fails to load
+  falls back to the next newest instead of taking the site down.
+- **Families for major lines.** Copies compete only inside a family (2.x is `rl-options-framework`).
+  A future major registers its own family and its own class names, so a major can coexist with the
+  previous major instead of replacing it.
+- `RL_OPTIONS_FRAMEWORK_DIR` (directory of the winning copy) and the
+  `rl_options_framework_copy_loaded` action (winner, losers, family).
+- `RL_Options_Framework::option_scope()`, `ajax_action()`, `nonce_action()`, `asset_handle_base()`,
+  `rest_namespace()`, `transient_scope()` and `cache_key()` — the per-host identifiers behind the
+  isolation below.
+- `rl_options_framework_transient_scope` filter for hosts that want several plugins to share the geo
+  reference cache.
+
+### Changed
+
+- **The newest copy wins, whatever the load order.** Previously the first copy to be included kept
+  its classes and every later copy was skipped.
+- **The save endpoint and its nonce are host-scoped.** The old default (`rl_save_options_ajax`) is
+  now read as "not configured" and replaced by `rl_of_{option_name}_save`, so two hosts can no longer
+  answer the same save request. An explicit `ajax_action` is kept unless another instance in the
+  request already claimed it, in which case it is suffixed and a warning is logged.
+- **Asset handles derive from `option_name`** — `rl_of_{option_name}-framework`, `-rl-logger`,
+  `-builder`, `-builder-script` — and the shared vendor prefix defaults to the same base instead of
+  `page_slug`.
+- **Geo cache keys are host-scoped** (`rl_of_{option_name}_…`), so two plugins with different
+  reference-data filters can no longer poison each other's cache.
+- **REST routes are per host** under `rl-options-{option_name}/v1`. The legacy `rl-options/v1`
+  namespace is still registered once per request for existing integrations.
+- **The legacy shared AJAX endpoints are listened to by every instance**, and only the instance that
+  owns the request (nonce plus field) answers it.
+- `handle_ajax_field_options()` / `handle_ajax_field_validate()` take an optional
+  `$shared_endpoint` flag; existing calls are unchanged.
+
+### Fixed
+
+- Two plugins using the default AJAX action could both handle one save request and write each other's
+  options.
+- A copy included after the winner had already loaded reported nothing.
+
+### Migration notes for hosts
+
+- **No host code change is required.** Copies from 2.5.x and older do not participate in the loader
+  (they declare their classes at include time, as before), so update every bundled copy to 2.6.0 to
+  get newest-wins.
+- The framework now loads on `plugins_loaded`, priority `-1000`. Hosts that instantiate on
+  `plugins_loaded` or later need no change. A host that instantiates *before* `plugins_loaded` still
+  works — the loader resolves the winner on first use — but only the copies included so far can
+  compete, so keep instantiation on `plugins_loaded` or later when you bundle a copy.
+- Custom code that hardcoded the old names must be updated: AJAX action `rl_save_options_ajax` →
+  `$framework->ajax_action()` (`rl_of_{option_name}_save`), nonce action `rl_save_options_ajax_nonce`
+  → `$framework->nonce_action()`, asset handles `{page_slug}-framework` / `{page_slug}-rl-logger` →
+  `$framework->asset_handle_base() . '-framework'` / `-rl-logger`, REST base
+  `/wp-json/rl-options/v1/` → `/wp-json/rl-options-{option_name}/v1/` (the old namespace still
+  answers).
+- The old unscoped geo transients (`rl_of_country_reference_v1`, `rl_of_subdivisions_*`,
+  `rl_of_municipalities_*`) are no longer read or written; delete them once if you want the space back.
+- `RL_OPTIONS_FRAMEWORK_VERSION` / `RL_OPTIONS_FRAMEWORK_FILE` are defined when the winner loads, not
+  when a copy is included. Read them on `plugins_loaded` or later.
+
+### Out of scope
+
+- Host plugin/theme code was not changed. A host only needs changes if it hardcoded one of the names
+  listed above.
+
+### Tests
+
+- `tests/test-copies.php`: ten cases covering one-winner-per-family across include orders, a broken
+  copy falling back, majors coexisting, stub copies in fake directories resolved through
+  `plugins_loaded`, two full library copies in temporary directories, a host touching the framework
+  before `plugins_loaded`, a copy included after the winner (including one that declared its classes
+  first), and host isolation for actions, handles, transients, REST routes and the shared legacy
+  endpoint — 95 tests total.
+
 ## [2.5.2] - 2026-11-11
 
 ### Fixed

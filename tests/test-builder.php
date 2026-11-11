@@ -89,12 +89,12 @@ test(
 		$builder   = $framework->builder();
 
 		$builder->enqueue_assets( 'options-general_page_something-else' );
-		assert_false( isset( $GLOBALS['rl_of_localized']['rl-options-builder'] ), 'Assets must not load on other screens.' );
+		assert_false( isset( $GLOBALS['rl_of_localized']['rl_of_rl_test_settings-builder-script'] ), 'Assets must not load on other screens.' );
 
 		$builder->enqueue_assets( 'admin_page_rl-test-settings-builder' );
-		assert_true( isset( $GLOBALS['rl_of_localized']['rl-options-builder']['rlBuilder'] ), 'Assets must load on the builder screen.' );
+		assert_true( isset( $GLOBALS['rl_of_localized']['rl_of_rl_test_settings-builder-script']['rlBuilder'] ), 'Assets must load on the builder screen.' );
 
-		$data = $GLOBALS['rl_of_localized']['rl-options-builder']['rlBuilder'];
+		$data = $GLOBALS['rl_of_localized']['rl_of_rl_test_settings-builder-script']['rlBuilder'];
 
 		foreach ( [ 'nonce', 'saveAction', 'ajaxUrl', 'optionName', 'draft', 'currentTabs', 'catalog', 'operators' ] as $key ) {
 			assert_true( array_key_exists( $key, $data ), 'Missing localized key: ' . $key );
@@ -141,7 +141,7 @@ test(
 		);
 
 		$framework->builder()->enqueue_assets( 'admin_page_rl-test-settings-builder' );
-		$data = $GLOBALS['rl_of_localized']['rl-options-builder']['rlBuilder'];
+		$data = $GLOBALS['rl_of_localized']['rl_of_rl_test_settings-builder-script']['rlBuilder'];
 
 		$exported = array_values(
 			array_filter(

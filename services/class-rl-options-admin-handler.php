@@ -136,10 +136,10 @@ class RL_Options_Admin_Handler {
 	 */
 	public function handle_ajax_save(): void {
 		RL_Logger::debug( '========== AJAX SAVE HANDLER CALLED ==========' );
-		RL_Logger::debug( 'Expected nonce action: ' . $this->framework->get_config( 'ajax_action' ) . '_nonce' );
+		RL_Logger::debug( 'Expected nonce action: ' . $this->framework->nonce_action() );
 
 		// Verify nonce (accept AJAX nonce and fallback to form nonce).
-		$ajax_nonce_action = $this->framework->get_config( 'ajax_action' ) . '_nonce';
+		$ajax_nonce_action = $this->framework->nonce_action();
 		$form_nonce_action = $this->framework->get_config( 'page_slug' ) . '_save_options';
 		$form_nonce_field  = $this->framework->get_config( 'form_field_prefix' ) . '_nonce';
 
@@ -280,9 +280,13 @@ class RL_Options_Admin_Handler {
 	 * Handles dynamic option loading for fields
 	 * that provide options via callbacks.
 	 */
-	public function handle_ajax_field_options(): void {
+	public function handle_ajax_field_options( bool $shared_endpoint = false ): void {
 		$nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
-		if ( empty( $nonce ) || ! wp_verify_nonce( $nonce, $this->framework->get_config( 'ajax_action' ) . '_nonce' ) ) {
+		if ( ! $this->request_nonce_is_valid( $nonce, $shared_endpoint ) ) {
+			if ( $this->defer_to_other_host( $shared_endpoint ) ) {
+				return;
+			}
+
 			wp_send_json_error(
 				[ 'message' => __( 'Security check failed.', RL_Options_Framework::text_domain() ) ],
 				403
@@ -290,6 +294,10 @@ class RL_Options_Admin_Handler {
 		}
 
 		if ( ! current_user_can( $this->framework->get_config( 'capability' ) ) ) {
+			if ( $this->defer_to_other_host( $shared_endpoint ) ) {
+				return;
+			}
+
 			wp_send_json_error(
 				[ 'message' => __( 'You are not allowed to perform this action.', RL_Options_Framework::text_domain() ) ],
 				403
@@ -304,6 +312,10 @@ class RL_Options_Admin_Handler {
 
 		$fields_map = $this->framework->get_fields_index();
 		if ( $field_id === '' || empty( $fields_map[ $field_id ] ) ) {
+			if ( $this->defer_to_other_host( $shared_endpoint ) ) {
+				return;
+			}
+
 			wp_send_json_error(
 				[ 'message' => __( 'Unknown field.', RL_Options_Framework::text_domain() ) ],
 				400
@@ -327,9 +339,13 @@ class RL_Options_Admin_Handler {
 	 * Provides real-time field validation feedback
 	 * without saving the entire form.
 	 */
-	public function handle_ajax_field_validate(): void {
+	public function handle_ajax_field_validate( bool $shared_endpoint = false ): void {
 		$nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
-		if ( empty( $nonce ) || ! wp_verify_nonce( $nonce, $this->framework->get_config( 'ajax_action' ) . '_nonce' ) ) {
+		if ( ! $this->request_nonce_is_valid( $nonce, $shared_endpoint ) ) {
+			if ( $this->defer_to_other_host( $shared_endpoint ) ) {
+				return;
+			}
+
 			wp_send_json_error(
 				[ 'message' => __( 'Security check failed.', RL_Options_Framework::text_domain() ) ],
 				403
@@ -337,6 +353,10 @@ class RL_Options_Admin_Handler {
 		}
 
 		if ( ! current_user_can( $this->framework->get_config( 'capability' ) ) ) {
+			if ( $this->defer_to_other_host( $shared_endpoint ) ) {
+				return;
+			}
+
 			wp_send_json_error(
 				[ 'message' => __( 'You are not allowed to perform this action.', RL_Options_Framework::text_domain() ) ],
 				403
@@ -351,6 +371,10 @@ class RL_Options_Admin_Handler {
 
 		$fields_map = $this->framework->get_fields_index();
 		if ( $field_id === '' || empty( $fields_map[ $field_id ] ) ) {
+			if ( $this->defer_to_other_host( $shared_endpoint ) ) {
+				return;
+			}
+
 			wp_send_json_error(
 				[ 'message' => __( 'Unknown field.', RL_Options_Framework::text_domain() ) ],
 				400
@@ -381,6 +405,39 @@ class RL_Options_Admin_Handler {
 				'message'  => $error,
 			]
 		);
+	}
+
+	/**
+	 * Verify the AJAX nonce for this instance.
+	 *
+	 * The legacy shared endpoint also accepts the pre-2.6 nonce action, so cached
+	 * JavaScript served by an older bundled copy keeps working after an upgrade.
+	 *
+	 * @param string $nonce           Posted nonce.
+	 * @param bool   $shared_endpoint Whether the request came from the shared legacy hook.
+	 */
+	private function request_nonce_is_valid( string $nonce, bool $shared_endpoint ): bool {
+		if ( '' === $nonce ) {
+			return false;
+		}
+
+		if ( wp_verify_nonce( $nonce, $this->framework->nonce_action() ) ) {
+			return true;
+		}
+
+		return $shared_endpoint && (bool) wp_verify_nonce( $nonce, 'rl_save_options_ajax_nonce' );
+	}
+
+	/**
+	 * Whether a shared-endpoint request should be left to another host's instance.
+	 *
+	 * Shared endpoints are answered by every framework instance in the request; a
+	 * rejection must not end the response while another host may still own it.
+	 *
+	 * @param bool $shared_endpoint Whether the request came from the shared legacy hook.
+	 */
+	private function defer_to_other_host( bool $shared_endpoint ): bool {
+		return $shared_endpoint && RL_Options_Framework::legacy_ajax_listeners() > 1;
 	}
 
 	/**

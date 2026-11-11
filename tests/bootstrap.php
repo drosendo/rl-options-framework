@@ -15,6 +15,7 @@ $GLOBALS['rl_of_transients'] = [];
 $GLOBALS['rl_of_filters']    = [];
 $GLOBALS['rl_of_menu_pages'] = [];
 $GLOBALS['rl_of_rest_routes']  = [];
+$GLOBALS['rl_of_actions']      = [];
 
 function rl_of_reset_state(): void {
 	$GLOBALS['rl_of_options']    = [];
@@ -22,6 +23,7 @@ function rl_of_reset_state(): void {
 	$GLOBALS['rl_of_transients'] = [];
 	$GLOBALS['rl_of_menu_pages'] = [];
 	$GLOBALS['rl_of_rest_routes']  = [];
+	$GLOBALS['rl_of_actions']      = [];
 }
 
 function wp_parse_args( $args, $defaults = [] ) {
@@ -38,7 +40,11 @@ function add_filter( $hook, $callback, $priority = 10, $accepted_args = 1 ) {
 	return true;
 }
 
-function do_action( ...$args ) {}
+function do_action( ...$args ) {
+	if ( isset( $GLOBALS['rl_of_actions'] ) && is_array( $GLOBALS['rl_of_actions'] ) ) {
+		$GLOBALS['rl_of_actions'][] = $args;
+	}
+}
 
 function did_action( $hook ) {
 	return 0;

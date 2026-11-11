@@ -241,6 +241,8 @@ test(
 			'register_field_renderer', 'field_registry', 'presets', 'rest_api',
 			'get_storage_service', 'get_field_processor', 'get_admin_handler', 'plugin_instance',
 			'is_storable_field', 'provider_action', 'validate_action',
+			'ajax_action', 'nonce_action', 'option_scope', 'asset_handle_base',
+			'rest_namespace', 'transient_scope', 'cache_key',
 			'get_country_reference_countries', 'get_country_subdivisions', 'get_country_municipalities',
 			'normalize_options_for_transport', 'filter_tabs_by_conditions', 'render_page', 'register_menu',
 			'sanitize_field_value', 'validate_field_value', 'prepare_value_for_validation',
@@ -377,9 +379,21 @@ test(
 		$framework = rl_of_framework();
 
 		$GLOBALS['rl_of_rest_routes'] = [];
+
+		// Simulate a fresh request for the shared legacy namespace.
+		$legacy_flag = new ReflectionProperty( RL_Options_Rest_Api::class, 'legacy_routes_registered' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$legacy_flag->setAccessible( true );
+		}
+		$legacy_flag->setValue( null, false );
+
 		$framework->rest_api()->register_routes();
 
-		assert_same( 3, count( $GLOBALS['rl_of_rest_routes'] ) );
+		assert_same( 6, count( $GLOBALS['rl_of_rest_routes'] ), 'Three scoped routes plus the three legacy aliases.' );
+
+		$namespaces = array_column( $GLOBALS['rl_of_rest_routes'], 'namespace' );
+		assert_same( 3, count( array_keys( $namespaces, $framework->rest_namespace(), true ) ), 'Each instance owns three routes.' );
+		assert_same( 3, count( array_keys( $namespaces, 'rl-options/v1', true ) ), 'The legacy namespace is registered once.' );
 
 		foreach ( $GLOBALS['rl_of_rest_routes'] as $route ) {
 			$permission = $route['args']['permission_callback'] ?? null;

@@ -61,7 +61,7 @@ class RL_Field_Multiselect implements RL_Field_Interface, RL_Field_Processing_In
 			if (!in_array((string) $item, $allowed, true)) {
 				$error = sprintf(
 					/* translators: %s: field label */
-					__('%s includes an invalid option.', 'smart-variations-images-premium'),
+					__('%s includes an invalid option.', RL_Options_Framework::text_domain()),
 					$field_label
 				);
 				return false;

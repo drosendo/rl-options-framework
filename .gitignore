@@ -9,3 +9,6 @@ composer.lock
 
 # Private planning / internal docs
 ROADMAP-v3.md
+
+# OS / editor noise
+.DS_Store

@@ -64,7 +64,7 @@ class RL_Field_Image_Select implements RL_Field_Interface, RL_Field_Processing_I
 		if (!in_array((string) $value, $allowed, true)) {
 			$error = sprintf(
 				/* translators: %s: field label */
-				__('%s has an invalid option selected.', 'smart-variations-images-premium'),
+				__('%s has an invalid option selected.', RL_Options_Framework::text_domain()),
 				$field_label
 			);
 			return false;

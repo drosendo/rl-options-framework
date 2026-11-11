@@ -69,7 +69,7 @@
  * ```
  *
  * @package RL_Options_Framework
- * @version 2.5.1
+ * @version 2.5.2
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -127,7 +127,7 @@ final class RL_Options_Framework
 	/**
 	 * Framework version. Single source of truth for asset cache busting.
 	 */
-	public const VERSION = '2.5.1';
+	public const VERSION = '2.5.2';
 
 	/**
 	 * Resolved text domain, shared by framework-owned field renderers.
@@ -327,10 +327,10 @@ final class RL_Options_Framework
 			'capability'        => 'manage_options',
 			'parent_menu'       => 'options-general.php',
 			'text_domain'       => 'rl-options-framework',
-			'ajax_action'       => 'rl_save_options_ajax',
-			'assets_url'        => '',
-			'plugin_url'        => '',
-			'version'           => self::VERSION,
+			'ajax_action'         => 'rl_save_options_ajax',
+			'assets_url'          => '',
+			'plugin_url'          => '',
+			'version'             => self::VERSION,
 			// Prefix for shared vendor handles (SweetAlert2, Tippy, Popper).
 			// Empty falls back to the page slug so plugin copies cannot collide.
 			'asset_handle_prefix' => '',
@@ -409,9 +409,7 @@ final class RL_Options_Framework
 		$this->presets = new RL_Field_Presets();
 
 		// Initialize field renderer registry (ACF-style single class per field type).
-		require_once __DIR__ . '/fields/load.php';
-		$this->field_registry = new RL_Field_Registry();
-		RL_Field_Bootstrap::register_defaults($this->field_registry);
+		$this->ensure_field_registry();
 
 		// Initialize render service for page rendering logic.
 		$this->render_service = new RL_Options_Render_Service($this);
@@ -697,23 +695,40 @@ final class RL_Options_Framework
 	/**
 	 * Access field registry.
 	 *
-	 * @return RL_Field_Registry|null
+	 * Created on first use so renderers can be registered before the framework
+	 * is initialized without being silently dropped.
+	 *
+	 * @return RL_Field_Registry
 	 */
-	public function field_registry(): ?RL_Field_Registry
+	public function field_registry(): RL_Field_Registry
 	{
+		return $this->ensure_field_registry();
+	}
+
+	/**
+	 * Get the field registry, booting the built-in renderers on first use.
+	 */
+	private function ensure_field_registry(): RL_Field_Registry
+	{
+		if (null === $this->field_registry) {
+			require_once __DIR__ . '/fields/load.php';
+
+			$this->field_registry = new RL_Field_Registry();
+			RL_Field_Bootstrap::register_defaults($this->field_registry);
+		}
+
 		return $this->field_registry;
 	}
 
 	/**
 	 * Register a custom field renderer.
+	 *
+	 * Safe to call before init(): the registry is created on demand and reused
+	 * when the framework boots.
 	 */
 	public function register_field_renderer(RL_Field_Interface $renderer): void
 	{
-		if (!$this->field_registry) {
-			return;
-		}
-
-		$this->field_registry->register($renderer);
+		$this->ensure_field_registry()->register($renderer);
 	}
 
 	/**

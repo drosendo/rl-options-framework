@@ -64,9 +64,7 @@ class RL_Options_Admin_Handler {
 			if ( count( $parts ) === 2 ) {
 				$this->framework->get_storage_service()->reset_section_to_defaults( $parts[0], $parts[1] );
 				
-				// Fire generic post-reset hooks
-				do_action( $this->framework->get_config( 'option_name' ) . '_settings_reset' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound
-				do_action( 'rl_options_framework_settings_reset', $this->framework->get_config(), $this->framework ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+				$this->dispatch_reset_hooks();
 
 				$message_param = $this->framework->get_config( 'form_field_prefix' ) . '_message';
 				wp_safe_redirect(
@@ -82,54 +80,13 @@ class RL_Options_Admin_Handler {
 			}
 		}
 
-		$input = isset( $_POST[ $this->framework->get_config( 'form_field_prefix' ) ] ) ? wp_unslash( $_POST[ $this->framework->get_config( 'form_field_prefix' ) ] ) : []; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$input = $this->submitted_input();
 		RL_Logger::debug( 'Form field prefix: ' . $this->framework->get_config( 'form_field_prefix' ) );
-
-		if ( ! is_array( $input ) ) {
-			RL_Logger::warn( 'Input is not an array; defaulting to empty array.' );
-			$input = [];
-		}
-		$this->framework->set_validation_context( $input );
-
 		RL_Logger::debug( 'Submitted field count: ' . count( $input ) );
 
-		$saved = get_option( $this->framework->get_config( 'option_name' ), [] );
-		if ( ! is_array( $saved ) ) {
-			$saved = [];
-		}
-		RL_Logger::debug( 'Existing saved fields: ' . count( $saved ) );
-
-		$validation_errors = [];
-		$field_errors      = [];
-
-		foreach ( $fields_map as $field_id => $field ) {
-			if ( ! $this->framework->is_storable_field( $field ) ) {
-				continue;
-			}
-
-			$value = $input[ $field_id ] ?? null;
-			$value = $this->framework->prepare_value_for_validation( $field, $value );
-
-			$error = '';
-
-			// Validate field.
-			if ( ! $this->framework->validate_field_value( $field, $value, $error ) ) {
-				$validation_errors[ $field_id ] = $error;
-				$field_errors[ $field_id ]      = [
-					'field_id'    => $field_id,
-					'field_label' => $this->framework->get_field_label( $field ),
-					'tab_id'      => $field['__tab_id'] ?? '',
-					'section_id'  => $field['__section_id'] ?? '',
-					'message'     => $error,
-				];
-				RL_Logger::warn( 'Validation failed for field.', [ 'field_id' => $field_id, 'error' => $error ] );
-				continue;
-			}
-
-			// Sanitize and save.
-			$sanitized_value       = $this->framework->sanitize_field_value( $field, $value );
-			$saved[ $field_id ]    = $sanitized_value;
-		}
+		$result            = $this->process_submission( $input );
+		$validation_errors = $result['errors'];
+		$saved             = $result['values'];
 
 		// If validation errors, redirect with error message.
 		if ( ! empty( $validation_errors ) ) {
@@ -154,9 +111,7 @@ class RL_Options_Admin_Handler {
 		RL_Logger::info( 'update_option result: ' . ( $update_result ? 'SUCCESS' : 'FAILED (or unchanged)' ) );
 		RL_Logger::info( 'Total fields saved: ' . count( $saved ) );
 
-		// Fire generic post-save hooks for host integrations.
-		do_action( $this->framework->get_config( 'option_name' ) . '_settings_saved', $saved ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound
-		do_action( 'rl_options_framework_settings_saved', $saved, $this->framework->get_config(), $this->framework ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+		$this->dispatch_saved_hooks( $saved );
 
 		RL_Logger::debug( '========== SAVE HANDLER END ==========' );
 
@@ -211,7 +166,8 @@ class RL_Options_Admin_Handler {
 			wp_send_json_error(
 				[
 					'message' => __( 'You are not allowed to manage these settings.', RL_Options_Framework::text_domain() ),
-				]
+				],
+				403
 			);
 		}
 
@@ -237,9 +193,8 @@ class RL_Options_Admin_Handler {
 			}
 
 			// Fire generic post-save hooks for host integrations to react to the import
-			$saved = get_option( $this->framework->get_config( 'option_name' ), [] );
-			do_action( $this->framework->get_config( 'option_name' ) . '_settings_saved', $saved ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound
-			do_action( 'rl_options_framework_settings_saved', $saved, $this->framework->get_config(), $this->framework ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+			$imported = get_option( $this->framework->get_config( 'option_name' ), [] );
+			$this->dispatch_saved_hooks( is_array( $imported ) ? $imported : [] );
 
 			wp_send_json_success(
 				[
@@ -251,12 +206,10 @@ class RL_Options_Admin_Handler {
 
 		// Check for reset payload
 		$reset_input_name = $this->framework->get_config( 'form_field_prefix' ) . '_reset_settings';
-		if ( isset( $_POST[ $reset_input_name ] ) && $_POST[ $reset_input_name ] === '1' ) {
+		if ( '1' === sanitize_text_field( wp_unslash( $_POST[ $reset_input_name ] ?? '' ) ) ) {
 			$this->framework->reset_to_defaults();
 
-			// Fire generic post-reset hooks for host integrations to react to the reset
-			do_action( $this->framework->get_config( 'option_name' ) . '_settings_reset' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound
-			do_action( 'rl_options_framework_settings_reset', $this->framework->get_config(), $this->framework ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+			$this->dispatch_reset_hooks();
 
 			wp_send_json_success(
 				[
@@ -274,9 +227,7 @@ class RL_Options_Admin_Handler {
 			if ( count( $parts ) === 2 ) {
 				$this->framework->get_storage_service()->reset_section_to_defaults( $parts[0], $parts[1] );
 				
-				// Fire generic post-reset hooks
-				do_action( $this->framework->get_config( 'option_name' ) . '_settings_reset' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound
-				do_action( 'rl_options_framework_settings_reset', $this->framework->get_config(), $this->framework ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+				$this->dispatch_reset_hooks();
 
 				wp_send_json_success(
 					[
@@ -287,51 +238,13 @@ class RL_Options_Admin_Handler {
 			}
 		}
 
-		$input = isset( $_POST[ $this->framework->get_config( 'form_field_prefix' ) ] ) ? wp_unslash( $_POST[ $this->framework->get_config( 'form_field_prefix' ) ] ) : []; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$input = $this->submitted_input();
 		RL_Logger::debug( 'Submitted field count: ' . count( $input ) );
 
-		if ( ! is_array( $input ) ) {
-			RL_Logger::warn( 'Input is not an array.' );
-			$input = [];
-		}
-		$this->framework->set_validation_context( $input );
-
-		$saved = get_option( $this->framework->get_config( 'option_name' ), [] );
-		if ( ! is_array( $saved ) ) {
-			$saved = [];
-		}
-
-		$validation_errors = [];
-		$field_errors      = [];
-
-		foreach ( $fields_map as $field_id => $field ) {
-			if ( ! $this->framework->is_storable_field( $field ) ) {
-				continue;
-			}
-
-			$value = $input[ $field_id ] ?? null;
-			$value = $this->framework->prepare_value_for_validation( $field, $value );
-
-			$error = '';
-
-			// Validate field.
-			if ( ! $this->framework->validate_field_value( $field, $value, $error ) ) {
-				$validation_errors[ $field_id ] = $error;
-				$field_errors[ $field_id ]      = [
-					'field_id'    => $field_id,
-					'field_label' => $this->framework->get_field_label( $field ),
-					'tab_id'      => $field['__tab_id'] ?? '',
-					'section_id'  => $field['__section_id'] ?? '',
-					'message'     => $error,
-				];
-				RL_Logger::warn( 'AJAX validation failed for field.', [ 'field_id' => $field_id, 'error' => $error ] );
-				continue;
-			}
-
-			// Sanitize and save.
-			$sanitized_value    = $this->framework->sanitize_field_value( $field, $value );
-			$saved[ $field_id ] = $sanitized_value;
-		}
+		$result            = $this->process_submission( $input );
+		$validation_errors = $result['errors'];
+		$field_errors      = $result['field_errors'];
+		$saved             = $result['values'];
 
 		// If validation errors, return error.
 		if ( ! empty( $validation_errors ) ) {
@@ -349,9 +262,7 @@ class RL_Options_Admin_Handler {
 		RL_Logger::info( 'AJAX update_option result: ' . ( $update_result ? 'SUCCESS' : 'FAILED (or unchanged)' ) );
 		RL_Logger::info( 'Total fields saved: ' . count( $saved ) );
 
-		// Fire generic post-save hooks for host integrations.
-		do_action( $this->framework->get_config( 'option_name' ) . '_settings_saved', $saved ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound
-		do_action( 'rl_options_framework_settings_saved', $saved, $this->framework->get_config(), $this->framework ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+		$this->dispatch_saved_hooks( $saved );
 
 		RL_Logger::debug( '========== AJAX SAVE END ==========' );
 
@@ -447,9 +358,9 @@ class RL_Options_Admin_Handler {
 		}
 
 		$field = $fields_map[ $field_id ];
-		$value = $input[ $field_id ] ?? null;
-		$value = $this->framework->prepare_value_for_validation( $field, $value );
 		$this->framework->set_validation_context( $input );
+
+		$value = $this->framework->prepare_value_for_validation( $field, $input[ $field_id ] ?? null );
 
 		$error    = '';
 		$is_valid = $this->framework->validate_field_value( $field, $value, $error );
@@ -470,5 +381,92 @@ class RL_Options_Admin_Handler {
 				'message'  => $error,
 			]
 		);
+	}
+
+	/**
+	 * Read the submitted field values from the request.
+	 *
+	 * @return array Submitted values, unslashed but not yet sanitized.
+	 */
+	private function submitted_input(): array {
+		$prefix = (string) $this->framework->get_config( 'form_field_prefix' );
+
+		// Slashed by WordPress; each value is sanitized against the field schema later.
+		$input = isset( $_POST[ $prefix ] ) ? wp_unslash( $_POST[ $prefix ] ) : []; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+
+		if ( ! is_array( $input ) ) {
+			RL_Logger::warn( 'Submitted input is not an array; ignoring it.' );
+			return [];
+		}
+
+		return $input;
+	}
+
+	/**
+	 * Validate every registered field and sanitize the submitted values.
+	 *
+	 * Shared by the form and AJAX save paths so the two cannot drift apart.
+	 *
+	 * @param array $input Submitted values.
+	 * @return array{values: array<string,mixed>, errors: array<string,string>, field_errors: array<string,array<string,string>>}
+	 */
+	private function process_submission( array $input ): array {
+		$this->framework->set_validation_context( $input );
+
+		$stored = get_option( $this->framework->get_config( 'option_name' ), [] );
+		if ( ! is_array( $stored ) ) {
+			$stored = [];
+		}
+
+		$errors       = [];
+		$field_errors = [];
+
+		foreach ( $this->framework->get_fields_index() as $field_id => $field ) {
+			if ( ! $this->framework->is_storable_field( $field ) ) {
+				continue;
+			}
+
+			$value = $this->framework->prepare_value_for_validation( $field, $input[ $field_id ] ?? null );
+			$error = '';
+
+			if ( ! $this->framework->validate_field_value( $field, $value, $error ) ) {
+				$errors[ $field_id ]       = $error;
+				$field_errors[ $field_id ] = [
+					'field_id'    => $field_id,
+					'field_label' => $this->framework->get_field_label( $field ),
+					'tab_id'      => $field['__tab_id'] ?? '',
+					'section_id'  => $field['__section_id'] ?? '',
+					'message'     => $error,
+				];
+				RL_Logger::warn( 'Validation failed for field.', [ 'field_id' => $field_id, 'error' => $error ] );
+				continue;
+			}
+
+			$stored[ $field_id ] = $this->framework->sanitize_field_value( $field, $value );
+		}
+
+		return [
+			'values'       => $stored,
+			'errors'       => $errors,
+			'field_errors' => $field_errors,
+		];
+	}
+
+	/**
+	 * Fire the generic post-save hooks host integrations listen to.
+	 *
+	 * @param array $saved Saved values.
+	 */
+	private function dispatch_saved_hooks( array $saved ): void {
+		do_action( $this->framework->get_config( 'option_name' ) . '_settings_saved', $saved ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound
+		do_action( 'rl_options_framework_settings_saved', $saved, $this->framework->get_config(), $this->framework ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+	}
+
+	/**
+	 * Fire the generic post-reset hooks host integrations listen to.
+	 */
+	private function dispatch_reset_hooks(): void {
+		do_action( $this->framework->get_config( 'option_name' ) . '_settings_reset' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound
+		do_action( 'rl_options_framework_settings_reset', $this->framework->get_config(), $this->framework ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 }

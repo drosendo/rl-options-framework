@@ -29,14 +29,6 @@ class RL_Options_Assets_Service {
 	}
 
 	/**
-	 * Enqueue admin assets for options page.
-	 *
-	 * WordPress admin_enqueue_scripts hook callback.
-	 *
-	 * @param string $hook Current admin page hook.
-	 */
-	
-	/**
 	 * Enqueue global assets like the standalone JS logger.
 	 * Runs on both admin and frontend.
 	 */
@@ -80,6 +72,13 @@ class RL_Options_Assets_Service {
 		);
 	}
 
+	/**
+	 * Enqueue the options page assets.
+	 *
+	 * WordPress admin_enqueue_scripts hook callback.
+	 *
+	 * @param string $hook Current admin page hook.
+	 */
 	public function enqueue_assets(string $hook): void
 	{
 		$this->enqueue_global_assets();
@@ -88,8 +87,9 @@ class RL_Options_Assets_Service {
 			return;
 		}
 
-		$use_local_assets = true; // Always use local assets for wp.org guidelines
-
+		// Vendor assets always ship with the library: WordPress.org guidelines forbid
+		// loading them from a CDN, so the `use_local_assets_toggle` setting is kept
+		// for host compatibility but never switches delivery.
 		wp_enqueue_style('dashicons');
 
 		wp_enqueue_style('wp-color-picker');

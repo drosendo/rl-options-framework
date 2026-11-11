@@ -199,7 +199,7 @@ Every key accepted by the constructor, with its default:
 | `debug_level` | `'error'` | `error`, `warn`, `info`, `debug` (PHP + JS logging) |
 | `swal_fallback` | `true` | Fall back to `window.alert` if SweetAlert2 is unavailable |
 | `debug_field_id` | `'enable_debug'` | Saved-option key that turns verbose debug on at runtime |
-| `use_local_assets_toggle` | `true` | Expose a Support-tab toggle for local vs CDN vendor assets |
+| `use_local_assets_toggle` | `true` | Expose a Support-tab toggle for vendor asset delivery (assets always ship locally; kept for host compatibility) |
 | `local_assets_field_id` | `'rloptions_local_assets'` | Saved-option key for that toggle |
 | `color_palette` | `[]` | Global default palette for `color` / `color_palette` fields |
 | `builder` | `false` | Enable the opt-in drag-and-drop schema builder (Section 24) |
@@ -253,6 +253,7 @@ add_action('my_project_options_framework_boot', function(RL_Options_Framework $f
 > Keep sanitize/validate logic in framework validation pipeline.
 > Use preset/bundle registry for reusable field config, not renderer classes.
 > Add new field types by creating a new file in [fields](fields) and registering it.
+> `register_field_renderer()` may be called before `init()`: the registry is created on first use and reused when the framework boots.
 ### Type contract
 
 47 renderers ship out of the box (plus 6 compatibility aliases). The saved value column tells you
@@ -891,6 +892,13 @@ Global geo reference service (`RL_Options_Rest_Api`) with normalized outputs for
 | `/wp-json/rl-options/v1/countries/{code}/subdivisions` | `GET` | Country subdivisions |
 | `/wp-json/rl-options/v1/countries/{code}/municipalities?subdivision=...` | `GET` | Municipalities |
 
+All three routes require the configured `capability` (`manage_options` by default), because the
+framework is an admin surface. Hosts that serve the reference data elsewhere can opt out:
+
+```php
+add_filter('rl_options_framework_rest_reference_permission', '__return_true');
+```
+
 ### PHP helper functions
 
 ```php
@@ -908,6 +916,7 @@ rl_options_framework_get_country_municipalities('PT', 'lisboa');
 - `rl_options_framework_country_subdivisions`
 - `rl_options_framework_country_municipalities`
 - `rl_options_framework_resolved_provider_options`
+- `rl_options_framework_rest_reference_permission`
 
 #### Actions
 
@@ -1399,7 +1408,7 @@ The builder canvas loads the same stylesheet, so a preview always matches the fr
 ### Version & Text Domain
 
 ```php
-public const VERSION = '2.5.1';
+public const VERSION = '2.5.2';
 public static function version(): string;
 public static function text_domain(): string;
 ```

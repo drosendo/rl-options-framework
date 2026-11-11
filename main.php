@@ -26,7 +26,7 @@
  * loaded copy.
  *
  * @package RL_Options_Framework
- * @version 2.5.1
+ * @version 2.5.2
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -34,7 +34,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Version of *this* copy; keep in sync with RL_Options_Framework::VERSION.
-$rlof_version = '2.5.1';
+$rlof_version = '2.5.2';
 
 // Guard against duplicate class declarations on multiple requires.
 if ( class_exists( 'RL_Options_Framework', false ) ) {

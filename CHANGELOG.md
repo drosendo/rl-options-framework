@@ -4,6 +4,42 @@ All notable changes to the RL Options Framework are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.5.2] - 2026-11-11
+
+### Fixed
+
+- **Renderers registered before `init()` are no longer dropped.** `register_field_renderer()` returned
+  silently when the registry did not exist yet, so a host registering a custom field on
+  `plugins_loaded` lost it. The registry is now created on first use and reused when the framework
+  boots; `field_registry()` never returns `null`.
+- **Geo REST routes required no authentication.** All three `/wp-json/rl-options/v1/*` routes used
+  `permission_callback => '__return_true'`. They now require the configured `capability`, with
+  `rl_options_framework_rest_reference_permission` for hosts that publish the data elsewhere.
+- **Malformed markup in the empty-tabs notice** — a duplicated `</p>` produced invalid HTML.
+- **Capability failures on the AJAX save endpoint** returned HTTP 200; they now return 403 like the
+  other endpoints, so the JS error path sees a real failure.
+
+### Changed
+
+- **One save pipeline.** `handle_save()` and `handle_ajax_save()` shared ~60 duplicated lines of input
+  reading, validation and error collection; both now use `process_submission()`, and the four
+  `do_action()` pairs moved into `dispatch_saved_hooks()` / `dispatch_reset_hooks()`. Behaviour is
+  unchanged, but the two paths can no longer drift apart.
+- **Reset flags are sanitized** before comparison instead of comparing raw `$_POST` values.
+- **Import JSON is decoded with a nesting limit** (`json_decode(..., 32)`) so a hostile payload cannot
+  exhaust the stack.
+- **Media/gallery previews are built with DOM attributes** (`$('<img>', { src: … })`) instead of string
+  concatenation, so an attachment URL can never break out of an attribute.
+- Removed dead code: 13 unused `$text_domain` locals in field renderers, an orphaned docblock and an
+  unused `$use_local_assets` local in the assets service.
+- Documentation now states that vendor assets always ship locally (the `use_local_assets_toggle`
+  setting is kept for host compatibility and does not switch delivery).
+
+### Tests
+
+- Renderer registered before `init()`, capability-gated REST routes (plus filter opt-out), and an
+  end-to-end AJAX save covering sanitization, validation errors and non-destructive rejection — 86 tests.
+
 ## [2.5.1] - 2026-11-11
 
 ### Fixed

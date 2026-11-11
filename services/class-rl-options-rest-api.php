@@ -62,7 +62,7 @@ class RL_Options_Rest_Api {
 			'/countries',
 			[
 				'methods'             => 'GET',
-				'permission_callback' => '__return_true',
+				'permission_callback' => [ $this, 'can_read_reference_data' ],
 				'callback'            => [ $this, 'rest_get_countries' ],
 			]
 		);
@@ -72,7 +72,7 @@ class RL_Options_Rest_Api {
 			'/countries/(?P<code>[A-Za-z]{2})/subdivisions',
 			[
 				'methods'             => 'GET',
-				'permission_callback' => '__return_true',
+				'permission_callback' => [ $this, 'can_read_reference_data' ],
 				'callback'            => [ $this, 'rest_get_subdivisions' ],
 			]
 		);
@@ -82,10 +82,26 @@ class RL_Options_Rest_Api {
 			'/countries/(?P<code>[A-Za-z]{2})/municipalities',
 			[
 				'methods'             => 'GET',
-				'permission_callback' => '__return_true',
+				'permission_callback' => [ $this, 'can_read_reference_data' ],
 				'callback'            => [ $this, 'rest_get_municipalities' ],
 			]
 		);
+	}
+
+	/**
+	 * Permission callback for the read-only reference data routes.
+	 *
+	 * The framework is an admin surface, so the geo reference data is only exposed
+	 * to users who can open the options page. Hosts that serve it elsewhere can
+	 * bypass the check with the `rl_options_framework_rest_reference_permission` filter.
+	 *
+	 * @param WP_REST_Request|null $request Incoming request (unused).
+	 * @return bool
+	 */
+	public function can_read_reference_data( $request = null ): bool {
+		$allowed = current_user_can( (string) $this->framework->get_config( 'capability' ) );
+
+		return (bool) apply_filters( 'rl_options_framework_rest_reference_permission', $allowed, $this->framework );
 	}
 
 	/**

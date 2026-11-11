@@ -339,3 +339,71 @@ test(
 		assert_not_contains( 'type="script"', $html );
 	}
 );
+
+test(
+	'a renderer registered before init survives boot',
+	function () {
+		rl_of_reset_state();
+		$framework = new RL_Options_Framework(
+			[
+				'option_name' => 'rl_test_settings',
+				'page_slug'   => 'rl-test-settings',
+				'assets_url'  => 'https://example.test/assets/',
+			]
+		);
+
+		$framework->register_field_renderer(
+			new class() implements RL_Field_Interface {
+				public function type(): string {
+					return 'acme_probe';
+				}
+
+				public function render( array $field, $value, array $context = [] ): void {
+					echo 'probe';
+				}
+			}
+		);
+
+		$framework->init();
+
+		assert_true( $framework->field_registry()->get( 'acme_probe' ) instanceof RL_Field_Interface, 'Pre-init renderers must not be dropped.' );
+		assert_true( null !== $framework->field_registry()->get( 'text' ), 'Built-in renderers must still be registered.' );
+	}
+);
+
+test(
+	'geo reference routes are capability-gated',
+	function () {
+		$framework = rl_of_framework();
+
+		$GLOBALS['rl_of_rest_routes'] = [];
+		$framework->rest_api()->register_routes();
+
+		assert_same( 3, count( $GLOBALS['rl_of_rest_routes'] ) );
+
+		foreach ( $GLOBALS['rl_of_rest_routes'] as $route ) {
+			$permission = $route['args']['permission_callback'] ?? null;
+			assert_true( is_callable( $permission ), $route['route'] . ' must define a callable permission callback.' );
+			assert_true( '__return_true' !== $permission, $route['route'] . ' must not be public.' );
+		}
+
+		$service = $framework->rest_api();
+
+		$GLOBALS['rl_of_capabilities'] = [];
+		assert_false( $service->can_read_reference_data(), 'Users without the capability must be rejected.' );
+
+		$GLOBALS['rl_of_capabilities'] = [ 'manage_options' ];
+		assert_true( $service->can_read_reference_data() );
+
+		add_rl_of_filter(
+			'rl_options_framework_rest_reference_permission',
+			static function () {
+				return true;
+			}
+		);
+		$GLOBALS['rl_of_capabilities'] = [];
+		assert_true( $service->can_read_reference_data(), 'Hosts must be able to opt out through the filter.' );
+
+		unset( $GLOBALS['rl_of_capabilities'] );
+	}
+);

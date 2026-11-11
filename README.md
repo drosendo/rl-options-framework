@@ -606,7 +606,7 @@ Show or hide any field, section, or tab based on another field's value.
 | `debug_level` | `string` | `'error'` | `error`, `warn`, `info`, `debug` (PHP + JS logging) |
 | `swal_fallback` | `bool` | `true` | Use `window.alert` when SweetAlert2 is unavailable |
 | `debug_field_id` | `string` | `'enable_debug'` | Saved-option key that enables verbose debug |
-| `use_local_assets_toggle` | `bool` | `true` | Add a Support-tab toggle for local vs CDN vendor assets |
+| `use_local_assets_toggle` | `bool` | `true` | Add a Support-tab toggle for vendor asset delivery (assets always ship locally) |
 | `local_assets_field_id` | `string` | `'rloptions_local_assets'` | Saved-option key for that toggle |
 | `color_palette` | `array` | `[]` | Global default palette for `color` / `color_palette` fields |
 
@@ -701,6 +701,20 @@ Developed by **[David Rosendo](https://github.com/drosendo)** · a **[RosendoLab
 ---
 
 ## 📦 Changelog
+
+### 2.5.2
+
+Hardening and internal cleanup — one behaviour change to note.
+
+- **Geo REST routes now require the options-page capability** (`/wp-json/rl-options/v1/*` was public).
+  Opt out with `rl_options_framework_rest_reference_permission` if you serve that data elsewhere
+- `register_field_renderer()` works before `init()` — the registry is created on first use and reused
+  on boot, so custom fields registered on `plugins_loaded` are no longer dropped
+- One shared save pipeline for form and AJAX saves; a capability failure on the AJAX save now returns
+  403 instead of 200
+- Import JSON is decoded with a nesting limit; reset flags are sanitized before comparison
+- Media and gallery previews are built from DOM attributes instead of string concatenation
+- Dead code removed (unused locals, orphaned docblock) and the empty-tabs notice markup fixed
 
 ### 2.5.1
 

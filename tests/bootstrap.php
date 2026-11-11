@@ -14,12 +14,14 @@ $GLOBALS['rl_of_hooks']      = [];
 $GLOBALS['rl_of_transients'] = [];
 $GLOBALS['rl_of_filters']    = [];
 $GLOBALS['rl_of_menu_pages'] = [];
+$GLOBALS['rl_of_rest_routes']  = [];
 
 function rl_of_reset_state(): void {
 	$GLOBALS['rl_of_options']    = [];
 	$GLOBALS['rl_of_hooks']      = [];
 	$GLOBALS['rl_of_transients'] = [];
 	$GLOBALS['rl_of_menu_pages'] = [];
+	$GLOBALS['rl_of_rest_routes']  = [];
 }
 
 function wp_parse_args( $args, $defaults = [] ) {
@@ -314,7 +316,9 @@ function rest_url( $path = '' ) {
 	return 'https://example.test/wp-json/' . $path;
 }
 
-function register_rest_route( ...$args ) {}
+function register_rest_route( $namespace, $route, $args = [], $override = false ) {
+	$GLOBALS['rl_of_rest_routes'][] = [ 'namespace' => $namespace, 'route' => $route, 'args' => $args ];
+}
 
 function rest_ensure_response( $value ) {
 	return $value;

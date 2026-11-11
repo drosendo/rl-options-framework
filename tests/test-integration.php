@@ -349,3 +349,49 @@ test(
 		}
 	}
 );
+
+test(
+	'ajax save validates, sanitizes and reports per-field errors',
+	function () {
+		$framework = rl_of_framework();
+		$framework->add_tab( 'general', [ 'label' => 'General' ] );
+		$framework->add_field( 'general', 'main', [ 'id' => 'limit', 'type' => 'number', 'min' => 1, 'max' => 10 ] );
+		$framework->add_field( 'general', 'main', [ 'id' => 'title', 'type' => 'text', 'required' => true ] );
+
+		$handler = $framework->get_admin_handler();
+
+		try {
+			$_POST = [
+				'nonce'  => 'nonce',
+				'rl_test' => [ 'limit' => '7', 'title' => 'Hello' ],
+			];
+			try {
+				$handler->handle_ajax_save();
+				throw new RuntimeException( 'Expected a JSON response.' );
+			} catch ( RL_OF_Json_Response $response ) {
+				assert_true( $response->success, 'A valid submission must save.' );
+			}
+
+			assert_same( 7, $framework->get_option( 'limit' ) );
+			assert_same( 'Hello', $framework->get_option( 'title' ) );
+
+			$_POST = [
+				'nonce'  => 'nonce',
+				'rl_test' => [ 'limit' => '10', 'title' => '' ],
+			];
+			try {
+				$handler->handle_ajax_save();
+				throw new RuntimeException( 'Expected a JSON response.' );
+			} catch ( RL_OF_Json_Response $response ) {
+				assert_false( $response->success );
+				assert_contains( 'required', strtolower( (string) $response->payload['message'] ) );
+				assert_same( 'title', $response->payload['field_errors']['title']['field_id'] ?? null );
+				assert_same( 'main', $response->payload['field_errors']['title']['section_id'] ?? null );
+			}
+
+			assert_same( 'Hello', $framework->get_option( 'title' ), 'A rejected submission must not overwrite stored values.' );
+		} finally {
+			$_POST = [];
+		}
+	}
+);

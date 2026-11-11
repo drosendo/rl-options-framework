@@ -49,8 +49,12 @@ test(
 
 		$url = $service->resolve_assets_url();
 		assert_not_contains( '..', $url );
+
+		// The library folder is not always named rloptionsFramework (Composer installs
+		// use the package name), so resolve the expectation from the actual root.
+		$root = basename( dirname( __DIR__ ) );
 		assert_true(
-			(bool) preg_match( '#/rloptionsFramework/assets/$#', $url ),
+			(bool) preg_match( '#/' . preg_quote( $root, '#' ) . '/assets/$#', $url ),
 			'Assets fallback must resolve to the framework root, got: ' . $url
 		);
 	}

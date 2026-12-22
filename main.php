@@ -30,7 +30,7 @@
  * RL_OPTIONS_FRAMEWORK_DIR for the copy that wins.
  *
  * @package RL_Options_Framework
- * @version 2.6.0
+ * @version 2.7.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -38,7 +38,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Version of *this* copy; keep in sync with RL_Options_Framework::VERSION.
-$rlof_version = '2.6.0';
+$rlof_version = '2.7.0';
 
 // Copies with the same class names compete; a future major registers its own family.
 $rlof_family = 'rl-options-framework';

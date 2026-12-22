@@ -60,8 +60,32 @@ class RL_Options_Render_Service
 
 		$current_tab = $this->framework->get_current_tab_slug($tabs);
 		$header_meta_html = apply_filters('rl_options_framework_header_meta_html', '', $this->framework->config, $this->framework);
+
+		$is_vertical    = 'vertical' === $this->framework->tabs_layout();
+		$submit_mode    = $this->framework->submit_bar_mode();
+		$is_sidebar     = 'sidebar' === $submit_mode;
+		$form_id        = 'rl-options-form-' . $this->framework->option_scope();
+		$tab_separators = $this->get_tab_separators($tabs);
+
+		$page_classes = ['wrap', 'rl-options-page'];
+		if ($is_vertical) {
+			$page_classes[] = 'rl-options-page--tabs-vertical';
+			if ($this->framework->tabs_sticky()) {
+				$page_classes[] = 'rl-options-page--tabs-sticky';
+			}
+		}
+		if ('sticky' === $submit_mode) {
+			$page_classes[] = 'rl-options-page--submit-sticky';
+		} elseif ($is_sidebar) {
+			$page_classes[] = 'rl-options-page--submit-sidebar';
+		}
+
+		$nav_classes = ['nav-tab-wrapper'];
+		if (!empty($tab_separators)) {
+			$nav_classes[] = 'rl-tabs-grouped';
+		}
 		?>
-		<div class="wrap rl-options-page">
+		<div class="<?php echo esc_attr(implode(' ', $page_classes)); ?>">
 			<div class="rl-page-header">
 				<h1><?php echo esc_html($this->framework->config['page_title']); ?></h1>
 				<?php if (!empty($header_meta_html)): ?>
@@ -83,7 +107,7 @@ class RL_Options_Render_Service
 			<?php endif; ?>
 
 			<?php if (!empty($tabs)): ?>
-				<nav class="nav-tab-wrapper" role="tablist">
+				<nav class="<?php echo esc_attr(implode(' ', $nav_classes)); ?>" role="tablist" aria-orientation="<?php echo $is_vertical ? 'vertical' : 'horizontal'; ?>">
 					<?php foreach ($tabs as $slug => $tab): ?>
 						<?php
 						$is_active = $slug === $current_tab;
@@ -92,7 +116,12 @@ class RL_Options_Render_Service
 						$hidden = $is_hidden ? ' style="display:none;"' : '';
 						$tab_visibility = $tab['conditions'] ?? [];
 						$tab_conditions = !empty($tab_visibility) ? ' data-tab-conditions=\'' . esc_attr(wp_json_encode($tab_visibility)) . '\'' : '';
+						$group = isset($tab['group']) ? (string) $tab['group'] : '';
+						$group_attr = '' !== $group ? ' data-rl-group="' . esc_attr($group) . '"' : '';
 						?>
+						<?php if (!empty($tab_separators[$slug])): ?>
+							<div class="rl-tabs-separator" role="separator" aria-hidden="true"></div>
+						<?php endif; ?>
 						<a class="nav-tab<?php echo esc_attr($active); ?>" href="<?php echo esc_url($this->framework->get_tab_url($slug)); ?>"
 							id="<?php echo esc_attr('rl-tab-' . $slug); ?>"
 							role="tab"
@@ -100,14 +129,21 @@ class RL_Options_Render_Service
 							aria-selected="<?php echo $is_active ? 'true' : 'false'; ?>"
 							tabindex="<?php echo $is_active ? '0' : '-1'; ?>"
 							<?php echo $is_hidden ? 'aria-hidden="true" ' : ''; ?>
-							data-rl-tab="<?php echo esc_attr($slug); ?>" <?php echo $tab_conditions; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> <?php echo $hidden; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+							data-rl-tab="<?php echo esc_attr($slug); ?>"<?php echo $group_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> <?php echo $tab_conditions; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> <?php echo $hidden; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
 							<?php echo esc_html($tab['label']); ?>
 						</a>
 					<?php endforeach; ?>
+					<?php if ($is_sidebar): ?>
+						<div class="rl-tabs-submit">
+							<button type="submit" class="button button-primary" form="<?php echo esc_attr($form_id); ?>">
+								<?php esc_html_e('Save changes', RL_Options_Framework::text_domain()); ?>
+							</button>
+						</div>
+					<?php endif; ?>
 				</nav>
 			<?php endif; ?>
 
-			<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" novalidate>
+			<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" novalidate<?php echo $is_sidebar ? ' id="' . esc_attr($form_id) . '"' : ''; ?>>
 				<input type="hidden" name="action" value="<?php echo esc_attr($this->framework->config['page_slug'] . '_save'); ?>" />
 				<?php
 				$nonce_action = $this->framework->config['page_slug'] . '_save_options';
@@ -145,14 +181,47 @@ class RL_Options_Render_Service
 					<?php endforeach; ?>
 				</div>
 
-				<div class="rl-submit-bar">
-					<button type="submit" class="button button-primary">
-						<?php esc_html_e('Save changes', RL_Options_Framework::text_domain()); ?>
-					</button>
-				</div>
+				<?php if (!$is_sidebar): ?>
+					<div class="rl-submit-bar">
+						<button type="submit" class="button button-primary">
+							<?php esc_html_e('Save changes', RL_Options_Framework::text_domain()); ?>
+						</button>
+					</div>
+				<?php endif; ?>
 			</form>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Slugs whose tab starts a new non-empty group.
+	 *
+	 * A separator is rendered before every returned slug. Ungrouped tabs are
+	 * skipped without resetting the current group, so they keep their sort
+	 * position and never cause extra rules.
+	 *
+	 * @param array $tabs Filtered and sorted tabs.
+	 * @return array<string,bool>
+	 */
+	private function get_tab_separators(array $tabs): array
+	{
+		$separators = [];
+		$last_group = null;
+
+		foreach ($tabs as $slug => $tab) {
+			$group = isset($tab['group']) ? (string) $tab['group'] : '';
+			if ('' === $group) {
+				continue;
+			}
+
+			if (null !== $last_group && $last_group !== $group) {
+				$separators[$slug] = true;
+			}
+
+			$last_group = $group;
+		}
+
+		return $separators;
 	}
 
 	/**

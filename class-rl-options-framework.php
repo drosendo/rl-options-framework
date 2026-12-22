@@ -69,7 +69,7 @@
  * ```
  *
  * @package RL_Options_Framework
- * @version 2.6.0
+ * @version 2.7.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -127,7 +127,7 @@ final class RL_Options_Framework
 	/**
 	 * Framework version. Single source of truth for asset cache busting.
 	 */
-	public const VERSION = '2.6.0';
+	public const VERSION = '2.7.0';
 
 	/**
 	 * Resolved text domain, shared by framework-owned field renderers.
@@ -291,6 +291,58 @@ final class RL_Options_Framework
 	public function cache_key( string $suffix ): string
 	{
 		return 'rl_of_' . $this->transient_scope() . '_' . ltrim( $suffix, '_' );
+	}
+
+	/**
+	 * Tabs presentation for the settings page.
+	 *
+	 * `horizontal` keeps the default WordPress nav-tab strip; `vertical` renders
+	 * the tabs as a card in a left column next to the form. Filterable per page
+	 * through `rl_options_framework_tabs_layout`.
+	 */
+	public function tabs_layout(): string
+	{
+		$layout = (string) apply_filters(
+			'rl_options_framework_tabs_layout',
+			(string) ( $this->config['tabs_layout'] ?? 'horizontal' ),
+			$this->config,
+			$this
+		);
+
+		return in_array( $layout, [ 'horizontal', 'vertical' ], true ) ? $layout : 'horizontal';
+	}
+
+	/**
+	 * Whether the vertical tab sidebar sticks under the admin bar.
+	 *
+	 * Only applies when {@see tabs_layout()} is `vertical`.
+	 */
+	public function tabs_sticky(): bool
+	{
+		return ! empty( $this->config['tabs_sticky'] );
+	}
+
+	/**
+	 * Effective submit bar placement.
+	 *
+	 * `bottom` (default), `sticky` (pinned to the viewport bottom) or `sidebar`
+	 * (foot of the vertical tab sidebar). `sidebar` needs the vertical layout, so
+	 * with horizontal tabs it falls back to `sticky` when `tabs_sticky` is on and
+	 * to `bottom` otherwise.
+	 */
+	public function submit_bar_mode(): string
+	{
+		$mode = (string) ( $this->config['submit_bar'] ?? 'bottom' );
+
+		if ( ! in_array( $mode, [ 'bottom', 'sticky', 'sidebar' ], true ) ) {
+			$mode = 'bottom';
+		}
+
+		if ( 'sidebar' === $mode && 'vertical' !== $this->tabs_layout() ) {
+			$mode = $this->tabs_sticky() ? 'sticky' : 'bottom';
+		}
+
+		return $mode;
 	}
 
 	/**
@@ -487,6 +539,14 @@ final class RL_Options_Framework
 			// Opt-in visual schema builder (drag & drop + PHP export).
 			'builder'                 => false,
 			'builder_page_slug'       => '',
+			// Tabs presentation: `horizontal` (WordPress nav-tab strip) or `vertical`
+			// (sidebar card in a left column next to the form on wide screens).
+			'tabs_layout'             => 'horizontal',
+			// Pin the vertical tab sidebar under the admin bar while scrolling.
+			'tabs_sticky'             => false,
+			// Save button placement: `bottom` (default), `sticky` (pinned to the
+			// viewport bottom) or `sidebar` (foot of the vertical tab sidebar).
+			'submit_bar'              => 'bottom',
 		];
 
 		$this->config = wp_parse_args($config, $defaults);

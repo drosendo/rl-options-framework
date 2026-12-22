@@ -646,7 +646,11 @@
 			});
 		});
 
-		// Keyboard navigation between tabs (WAI-ARIA tabs pattern).
+		// Keyboard navigation between tabs (WAI-ARIA tabs pattern), following the
+		// declared orientation: Up/Down on a vertical tablist, Left/Right on a
+		// horizontal one. Home/End work in both.
+		const isVerticalTablist = () => (navWrapper.getAttribute('aria-orientation') || 'horizontal') === 'vertical';
+
 		navWrapper.addEventListener('keydown', (event) => {
 			const visibleLinks = links.filter((link) => link.offsetParent !== null);
 			const currentIndex = visibleLinks.indexOf(document.activeElement);
@@ -655,10 +659,15 @@
 				return;
 			}
 
+			const vertical = isVerticalTablist();
 			let nextIndex = null;
-			if (event.key === 'ArrowRight') {
+			if (vertical && event.key === 'ArrowDown') {
 				nextIndex = (currentIndex + 1) % visibleLinks.length;
-			} else if (event.key === 'ArrowLeft') {
+			} else if (vertical && event.key === 'ArrowUp') {
+				nextIndex = (currentIndex - 1 + visibleLinks.length) % visibleLinks.length;
+			} else if (!vertical && event.key === 'ArrowRight') {
+				nextIndex = (currentIndex + 1) % visibleLinks.length;
+			} else if (!vertical && event.key === 'ArrowLeft') {
 				nextIndex = (currentIndex - 1 + visibleLinks.length) % visibleLinks.length;
 			} else if (event.key === 'Home') {
 				nextIndex = 0;
@@ -705,6 +714,80 @@
 		if (initialTab) {
 			activateTab(initialTab, false);
 		}
+
+		refreshTabSeparators(navWrapper);
+		window.addEventListener('resize', () => refreshTabSeparators(navWrapper));
+	}
+
+	/**
+	 * Hide group separators left without a visible tab in their group
+	 * (for example when tab conditions hide every tab of a group).
+	 */
+	function syncTabSeparators(nav) {
+		if (!nav) {
+			return;
+		}
+
+		Array.from(nav.children).forEach((child) => {
+			if (!child.classList || !child.classList.contains('rl-tabs-separator')) {
+				return;
+			}
+
+			let sibling = child.nextElementSibling;
+			let hasVisibleTab = false;
+			while (sibling && !sibling.classList.contains('rl-tabs-separator')) {
+				if (sibling.matches('a[data-rl-tab]') && sibling.style.display !== 'none') {
+					hasVisibleTab = true;
+					break;
+				}
+				sibling = sibling.nextElementSibling;
+			}
+
+			child.style.display = hasVisibleTab ? '' : 'none';
+		});
+	}
+
+	/**
+	 * In a horizontal (or wrapped) tab strip, hide separators whose group-start
+	 * tab begins a new row or wrapped away from its rule, so a divider never
+	 * lands at the start of a row.
+	 */
+	function syncSeparatorLayout(nav) {
+		if (!nav || !nav.querySelector('.rl-tabs-separator')) {
+			return;
+		}
+
+		const isColumn = window.getComputedStyle(nav).flexDirection === 'column';
+		Array.from(nav.querySelectorAll('.rl-tabs-separator')).forEach((separator) => {
+			if (isColumn) {
+				separator.style.visibility = '';
+				return;
+			}
+
+			const next = separator.nextElementSibling;
+			if (!next || !next.matches('a[data-rl-tab]') || next.style.display === 'none') {
+				separator.style.visibility = '';
+				return;
+			}
+
+			let previousTab = separator.previousElementSibling;
+			while (previousTab && (!previousTab.matches('a[data-rl-tab]') || previousTab.style.display === 'none')) {
+				previousTab = previousTab.previousElementSibling;
+			}
+
+			const separatorRect = separator.getBoundingClientRect();
+			const nextRect = next.getBoundingClientRect();
+			const previousTop = previousTab ? previousTab.getBoundingClientRect().top : null;
+			const startsRow = previousTop === null || Math.abs(previousTop - nextRect.top) > 1;
+			const aligned = separatorRect.top < nextRect.bottom && separatorRect.bottom > nextRect.top;
+
+			separator.style.visibility = (startsRow || !aligned) ? 'hidden' : '';
+		});
+	}
+
+	function refreshTabSeparators(nav) {
+		syncTabSeparators(nav);
+		syncSeparatorLayout(nav);
 	}
 
 	function initSidebarNavigation() {
@@ -1725,6 +1808,7 @@
 				}
 			});
 
+			refreshTabSeparators(navWrapper);
 			updateAllSidebarSectionsVisibility();
 		}
 
@@ -1923,7 +2007,18 @@
 				}
 
 				const formData = $(this).serialize();
-				const $submitBtn = $(this).find('button[type="submit"], input[type="submit"]');
+				let $submitBtn = $(this).find('button[type="submit"], input[type="submit"]');
+
+				// In the sidebar layout the Save button lives in the tab card, outside
+				// the form, and is associated with it through the `form` attribute.
+				if (this.id) {
+					const externalSubmit = document.querySelectorAll(
+						'button[type="submit"][form="' + this.id + '"], input[type="submit"][form="' + this.id + '"]'
+					);
+					if (externalSubmit.length) {
+						$submitBtn = $submitBtn.add(externalSubmit);
+					}
+				}
 				
 				// Log form data details
 				rlLog('Form Details:');

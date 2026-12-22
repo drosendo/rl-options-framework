@@ -4,6 +4,64 @@ All notable changes to the RL Options Framework are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.7.0] - 2026-12-22
+
+Settings pages can now render their tabs as a vertical sidebar card with grouped tabs, and choose where
+the Save button lives. Everything is opt-in: the default output stays horizontal with a bottom submit
+bar.
+
+### Added
+
+- **Vertical tabs.** `tabs_layout` config key (`'horizontal'` default, `'vertical'`). Vertical pages get
+  the `rl-options-page--tabs-vertical` class and a two-column grid (220px tab card + form); the page
+  header and notices span both columns.
+- **Sticky sidebar.** `tabs_sticky` (`false` default) pins the vertical sidebar under the admin bar
+  (`top: 32px`, `max-height: calc(100vh - 60px)`, `overflow-y: auto`).
+- **Submit bar modes.** `submit_bar` (`'bottom'` default, `'sticky'`, `'sidebar'`). `'sticky'` pins the
+  bar to the viewport bottom until the panel card ends. `'sidebar'` renders the Save button at the foot
+  of the vertical tab card (`position: sticky; bottom: 0`, top border, background) and omits
+  `.rl-submit-bar`; the button is associated with the form through its `form` attribute and unique
+  form id. With horizontal tabs, `'sidebar'` falls back to `'sticky'` when `tabs_sticky` is on and to
+  `'bottom'` otherwise.
+- **Tab groups.** `add_tab($slug, ['group' => 'gallery'])` stores a sanitized group (default `''`),
+  renders `data-rl-group` on grouped tabs and a real
+  `<div class="rl-tabs-separator" role="separator" aria-hidden="true"></div>` before the first tab of
+  each new non-empty group. Ungrouped tabs keep their priority position and never cause a separator.
+- `RL_Options_Framework::tabs_layout()`, `tabs_sticky()` and `submit_bar_mode()` accessors.
+- `rl_options_framework_tabs_layout` filter to override the layout for a page.
+- Styles for horizontal separators (1px vertical rule at the group start, 8px top/bottom inset) and
+  vertical separators (1px horizontal rule, 14px left/right inset, 8px breathing room).
+
+### Changed
+
+- **Accessibility and keyboard navigation.** Tablists expose `aria-orientation="vertical"` in vertical
+  mode and `aria-orientation="horizontal"` otherwise. Arrow keys follow that orientation (`ArrowUp` /
+  `ArrowDown` vertical, `ArrowLeft` / `ArrowRight` horizontal); `Home` / `End`, clicking, roving
+  `tabindex`, `aria-selected`, `aria-controls`, `localStorage` restore and URL history sync are
+  unchanged.
+- **AJAX save busy state** now also finds the sidebar Save button rendered outside the form.
+- Separators are hidden when tab conditions hide every tab in their group, and in the wrapping strip
+  below 1200px separators that would land at the start of a row are hidden.
+- Vertical layouts constrain WordPress's fixed-width inputs (`max-width: 100%`) so narrower columns and
+  the wrapped strip cannot overflow horizontally.
+
+### Tests
+
+- 106 tests (11 new): config defaults, `rl_options_framework_tabs_layout` override and invalid-value
+  fallback, `group` round-trip through `add_tab()` / `normalize_tabs()`, horizontal vs vertical rendered
+  classes/attributes/separators, submit bar modes and fallbacks, JS keyboard orientation and sidebar
+  save-button wiring, and the responsive CSS hooks. Layout verified in a browser at 1440, 1366, 1280,
+  1200, 1199, 1150, 1024, 900 and 782px with 15 grouped tabs and several `.rl-sidebar-layout` tabs.
+
+### Migration notes for hosts
+
+- **No host code change is required.** The default config renders the same horizontal nav tabs and
+  bottom submit bar as 2.6.0; the only markup addition is `aria-orientation="horizontal"` on the
+  tablist.
+- **Replacing a CSS-only vertical sidebar shim:** set `tabs_layout => 'vertical'`, `tabs_sticky => true`
+  and `submit_bar => 'sidebar'` (or `'sticky'`); pass `group => 'core' | 'gallery' | 'shop' | 'help'`
+  to `add_tab()`; delete the shim stylesheet block and its `[data-rl-tab="…"]` selectors.
+
 ## [2.6.0] - 2026-11-11
 
 Bundled copies of the library now coexist safely: the newest copy of a major line always loads, and

@@ -334,3 +334,47 @@ test(
 		}
 	}
 );
+
+test(
+	'tab keyboard navigation follows the declared orientation',
+	function () {
+		$js = (string) file_get_contents( dirname( __DIR__ ) . '/assets/js/options-framework.js' );
+
+		assert_contains( "getAttribute('aria-orientation')", $js );
+		assert_contains( "vertical && event.key === 'ArrowDown'", $js, 'Vertical tablists must move forward with ArrowDown.' );
+		assert_contains( "vertical && event.key === 'ArrowUp'", $js, 'Vertical tablists must move backward with ArrowUp.' );
+		assert_contains( "!vertical && event.key === 'ArrowRight'", $js, 'Horizontal tablists keep ArrowRight.' );
+		assert_contains( "!vertical && event.key === 'ArrowLeft'", $js, 'Horizontal tablists keep ArrowLeft.' );
+		assert_contains( "event.key === 'Home'", $js );
+		assert_contains( "event.key === 'End'", $js );
+		assert_contains( "localStorage.setItem('rl_framework_active_tab'", $js, 'Tab restore after save must stay wired to localStorage.' );
+	}
+);
+
+test(
+	'sidebar submit button is handled by the AJAX save busy state',
+	function () {
+		$js = (string) file_get_contents( dirname( __DIR__ ) . '/assets/js/options-framework.js' );
+
+		assert_contains( 'button[type="submit"][form="', $js, 'The save handler must find the sidebar button through its form attribute.' );
+		assert_contains( '$submitBtn = $submitBtn.add(externalSubmit)', $js );
+	}
+);
+
+test(
+	'vertical layout styles cover the sidebar, separators and responsive fallback',
+	function () {
+		$css = (string) file_get_contents( dirname( __DIR__ ) . '/assets/css/options-framework.css' );
+
+		assert_contains( '.rl-options-page.rl-options-page--tabs-vertical', $css );
+		assert_contains( 'grid-template-columns: 220px minmax(0, 1fr)', $css );
+		assert_contains( 'top: 32px;', $css );
+		assert_contains( 'max-height: calc(100vh - 60px);', $css );
+		assert_contains( 'box-shadow: inset 3px 0 0 #2271b1', $css );
+		assert_contains( '@media screen and (max-width: 1199px)', $css );
+		assert_contains( 'flex-wrap: wrap', $css );
+		assert_contains( 'box-shadow: inset 0 -3px 0 #2271b1', $css );
+		assert_contains( '.rl-options-page.rl-options-page--submit-sticky .rl-submit-bar', $css );
+		assert_contains( 'position: sticky', $css );
+	}
+);

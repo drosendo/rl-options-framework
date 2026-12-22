@@ -27,6 +27,8 @@ Full parity map with Redux core fields: see
 
 **UI & Layout**
 - Tabbed interface with icon support
+- Horizontal or vertical sidebar tabs, tab groups with real separators, and bottom / sticky / sidebar submit bars
+- Orientation-aware keyboard navigation (`Up`/`Down` for vertical, `Left`/`Right` for horizontal, `Home`/`End` for both)
 - Collapsible accordion sections
 - Sidebar navigation layout for complex pages
 - Responsive design · Dashicons integration
@@ -612,6 +614,32 @@ Show or hide any field, section, or tab based on another field's value.
 | `use_local_assets_toggle` | `bool` | `true` | Add a Support-tab toggle for vendor asset delivery (assets always ship locally) |
 | `local_assets_field_id` | `string` | `'rloptions_local_assets'` | Saved-option key for that toggle |
 | `color_palette` | `array` | `[]` | Global default palette for `color` / `color_palette` fields |
+| `tabs_layout` | `string` | `'horizontal'` | `horizontal` (WordPress nav-tab strip) or `vertical` (sidebar card next to the form; collapses to a wrapping strip below 1200px) |
+| `tabs_sticky` | `bool` | `false` | Vertical layout only: pin the tab sidebar under the admin bar while scrolling |
+| `submit_bar` | `string` | `'bottom'` | `bottom`, `sticky` (pinned to the viewport bottom until the panel card ends) or `sidebar` (foot of the vertical tab sidebar; no `.rl-submit-bar`). Falls back to `sticky`/`bottom` in horizontal layout |
+
+### 🗂 Vertical tabs, tab groups and submit bars
+
+```php
+$framework = new RL_Options_Framework([
+    // ...
+    'tabs_layout' => 'vertical',
+    'tabs_sticky' => true,
+    'submit_bar'  => 'sidebar', // or 'sticky' | 'bottom'
+]);
+
+$framework->add_tab('general', ['label' => 'Global',   'priority' => 10, 'group' => 'core']);
+$framework->add_tab('swatches', ['label' => 'Swatches', 'priority' => 20, 'group' => 'core']);
+$framework->add_tab('slider', ['label' => 'Slider',    'priority' => 30, 'group' => 'gallery']);
+$framework->add_tab('shop', ['label' => 'Shop',        'priority' => 40, 'group' => 'shop']);
+$framework->add_tab('help', ['label' => 'Help',        'priority' => 50, 'group' => 'help']);
+```
+
+`group` (default `''`) renders `data-rl-group` on the tab and a real
+`<div class="rl-tabs-separator" role="separator" aria-hidden="true"></div>` at the start of each new
+non-empty group. Ungrouped tabs keep their priority position. The tablist exposes
+`aria-orientation`, keyboard navigation follows it, and the default horizontal / bottom-bar output is
+unchanged for existing hosts.
 
 Full hook and API reference: [`DOCUMENTATION.md`](./DOCUMENTATION.md).
 
@@ -704,6 +732,29 @@ Developed by **[David Rosendo](https://github.com/drosendo)** · a **[RosendoLab
 ---
 
 ## 📦 Changelog
+
+### 2.7.0
+
+First-class vertical tab sidebar, tab groups and submit bar placement — all opt-in.
+
+- **Vertical tabs (`tabs_layout => 'vertical'`).** The page becomes a two-column grid with a white tab
+  card in a 220px column and the form next to it. `tabs_sticky => true` pins the sidebar under the
+  admin bar; below 1200px it collapses back to a wrapping horizontal strip
+- **Submit bar modes (`submit_bar`).** `bottom` (default), `sticky` (pinned to the viewport bottom,
+  docked below the panel card at the end) and `sidebar` (Save at the foot of the vertical tab card;
+  no `.rl-submit-bar`). `sidebar` falls back to `sticky`/`bottom` in horizontal layout
+- **Tab groups.** `add_tab($id, ['group' => 'gallery'])` renders `data-rl-group` on the tab and a real
+  `.rl-tabs-separator[role="separator"]` at the start of each new non-empty group; ungrouped tabs are
+  unaffected
+- **Accessibility.** The tablist exposes `aria-orientation`; keyboard navigation moves with
+  `ArrowUp`/`ArrowDown` in vertical mode and `ArrowLeft`/`ArrowRight` in horizontal mode, keeping
+  `Home`/`End`, roving `tabindex`, `localStorage` restore and URL sync
+- **Filter.** `rl_options_framework_tabs_layout` overrides the layout per page
+- **CSS & JS.** Vertical, separator, sticky/sidebar submit and responsive styles ship in
+  `assets/css/options-framework.css`; the save handler finds the sidebar submit button through its
+  `form` attribute and reflects the busy state
+- No host code change is required for existing horizontal consumers; see the migration notes in
+  [CHANGELOG.md](./CHANGELOG.md)
 
 ### 2.6.0
 

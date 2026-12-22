@@ -146,6 +146,7 @@ The framework provides several filters you can use with `add_filter` to modify i
 | `rl_options_framework_array_field_types` | Field types allowed to store array values (everything else rejects array payloads as invalid). | `string[] $types`, `array $field`, `RL_Options_Framework $framework` |
 | `rl_options_framework_non_storing_field_types` | Field types that are rendered/validated but never persisted. | `string[] $types`, `array $field`, `RL_Options_Framework $framework` |
 | `rl_options_framework_transient_scope` | Geo reference cache scope; defaults to the host's `option_name`, return one shared value for several plugins. | `string $scope`, `RL_Options_Framework $framework` |
+| `rl_options_framework_tabs_layout` | Override the tabs layout for the current page (`horizontal` or `vertical`); unknown values fall back to `horizontal`. | `string $layout`, `array $config`, `RL_Options_Framework $framework` |
 
 ### Global Actions
 
@@ -225,6 +226,9 @@ Every key accepted by the constructor, with its default:
 | `color_palette` | `[]` | Global default palette for `color` / `color_palette` fields |
 | `builder` | `false` | Enable the opt-in drag-and-drop schema builder (Section 24) |
 | `builder_page_slug` | `''` (auto) | Override the builder page slug; defaults to `{page_slug}-builder` |
+| `tabs_layout` | `'horizontal'` | Tabs presentation: `horizontal` (WordPress nav-tab strip) or `vertical` (card sidebar in a left column; collapses back to a wrapping strip below 1200px) |
+| `tabs_sticky` | `false` | Vertical layout only: pin the tab sidebar under the admin bar while scrolling |
+| `submit_bar` | `'bottom'` | Save button placement: `bottom` (default), `sticky` (pinned to the viewport bottom, docked under the panel card at the end) or `sidebar` (foot of the vertical tab sidebar). `sidebar` falls back to `sticky`/`bottom` when the layout is horizontal |
 
 > [!NOTE]
 > If `register_menu` is `false`, host code must wire the menu callback to `$framework->render_page()`.
@@ -233,6 +237,53 @@ Every key accepted by the constructor, with its default:
 > `use_local_assets_toggle` only affects RL Options Framework libraries, not unrelated plugin/theme assets.
 > The AJAX field endpoints are instance-scoped (`rl_of_{option_name}_field_options` / `..._field_validate`);
 > the legacy global actions remain registered once for backward compatibility.
+
+### Tabs layout, groups and submit bar
+
+Tab layout is opt-in per instance. The defaults keep the horizontal WordPress `.nav-tab-wrapper`
+and the bottom submit bar unchanged.
+
+```php
+$framework = new RL_Options_Framework([
+    // ...
+    'tabs_layout' => 'vertical',  // horizontal (default) | vertical
+    'tabs_sticky' => true,        // vertical only: pin the sidebar under the admin bar
+    'submit_bar'  => 'sidebar',   // bottom (default) | sticky | sidebar
+]);
+
+$framework->add_tab('general', ['label' => __('General', 'my-plugin'), 'priority' => 10, 'group' => 'core']);
+$framework->add_tab('gallery', ['label' => __('Gallery', 'my-plugin'), 'priority' => 20, 'group' => 'gallery']);
+```
+
+| Setting | Behaviour |
+|---------|-----------|
+| `tabs_layout` | `horizontal` renders the default nav-tab strip. `vertical` adds the `rl-options-page--tabs-vertical` page class and turns the page into a two-column grid: the tab card in a `220px` first column, the form in `minmax(0, 1fr)` second column, with `.rl-page-header` and `.notice` spanning both columns. |
+| `tabs_sticky` | With `vertical`, adds `rl-options-page--tabs-sticky`: the sidebar is `position: sticky; top: 32px; max-height: calc(100vh - 60px); overflow-y: auto`. Ignored in horizontal layout. |
+| `submit_bar` | `bottom` keeps the bar under the form. `sticky` pins the bar to the viewport bottom while scrolling and docks it below the panel card at the end. `sidebar` renders the primary button at the foot of the vertical tab card (`position: sticky; bottom: 0`) and omits `.rl-submit-bar`; the button is associated with the form through its `form` attribute. With `horizontal` tabs, `sidebar` falls back to `sticky` when `tabs_sticky` is on and to `bottom` otherwise. |
+
+**Tab groups.** `add_tab($slug, ['group' => 'gallery'])` accepts an optional group string (default
+`''`, sanitized with `sanitize_key()`). Grouped tabs render a `data-rl-group="…"` attribute and a real
+separator element at the start of every new non-empty group:
+
+```html
+<div class="rl-tabs-separator" role="separator" aria-hidden="true"></div>
+```
+
+In vertical mode the separator is a 1px horizontal rule inset `14px` on both sides; in horizontal
+mode it is a 1px vertical rule at the group-start tab's left edge, inset `8px` top and bottom.
+Ungrouped tabs (`group => ''`) keep their priority sort position and never provoke a separator. In
+the wrapping strip below `1200px`, separators that would land at the start of a row are hidden.
+
+**Accessibility and keyboard.** The tablist carries `aria-orientation="vertical"` in vertical mode
+and `aria-orientation="horizontal"` otherwise. Keyboard navigation follows that orientation:
+`ArrowUp`/`ArrowDown` move focus and activate in vertical mode, `ArrowLeft`/`ArrowRight` in horizontal
+mode, and `Home`/`End` work in both. Clicking, roving `tabindex`, `aria-selected`, `aria-controls`,
+panel ids, the `localStorage` restore after save and optional URL history sync are unchanged.
+
+**Responsive fallback.** Below `1200px` the vertical layout collapses back to a wrapping horizontal
+strip of tabs (`flex-wrap: wrap`, rounded card clipping the corners, no row-start dividers). The
+breakpoint exists because tabs that carry the framework's own `.rl-sidebar-layout` section sidebar
+need that width before their form controls would overflow.
 ---
 
 ## 4. Field Types
@@ -1078,6 +1129,17 @@ my_plugin_options_framework_tabs
 
 The framework runtime reads only `{option_name}_framework_tabs`.
 
+### Upgrading to 2.7.0
+
+Additive release: no host-side change is required. To adopt the vertical sidebar:
+
+1. Set `tabs_layout => 'vertical'`, `tabs_sticky => true` and `submit_bar => 'sidebar'` (or `'sticky'`)
+   in the framework config.
+2. Pass `group => 'core' | 'gallery' | 'shop' | 'help'` to `add_tab()` for each tab so the framework
+   renders the separators.
+3. Delete any slug-keyed CSS shim (`.nav-tab[data-rl-tab="…"]` selectors, pseudo-element dividers)
+   and let `assets/css/options-framework.css` provide the layout.
+
 ### Upgrading to 2.3.0
 
 No host-side changes are required.
@@ -1436,7 +1498,7 @@ The builder canvas loads the same stylesheet, so a preview always matches the fr
 ### Version & Text Domain
 
 ```php
-public const VERSION = '2.6.0';
+public const VERSION = '2.7.0';
 public static function version(): string;
 public static function text_domain(): string;
 ```
@@ -1489,9 +1551,15 @@ public function set_raw_tabs(array $tabs): void
 
 Register tabs, sections, and fields. Can be called anytime before rendering.
 
+```php
+public function tabs_layout(): string      // horizontal | vertical (honours rl_options_framework_tabs_layout)
+public function tabs_sticky(): bool          // vertical sidebar sticks under the admin bar
+public function submit_bar_mode(): string    // bottom | sticky | sidebar (effective, after fallback)
+```
+
 **Keys:**
 
-- Tab: `id` (string), `label` (string), `priority` (int), `sections` (array), `conditions` (array)
+- Tab: `id` (string), `label` (string), `priority` (int), `group` (string, default `''`), `sections` (array), `conditions` (array)
 - Section: `tab_id` (string), `id` (string), `title` (string), `class` (string), `conditions` (array)
 - Field: See Section 14
 

@@ -142,11 +142,13 @@ class RL_Options_Schema_Manager {
 			[
 				'label'      => ucwords( str_replace( '_', ' ', $slug ) ),
 				'priority'   => 10,
+				'group'      => '',
 				'conditions' => [],
 				'sections'   => [],
 			]
 		);
 
+		$tab['group']      = sanitize_key( (string) $tab['group'] );
 		$tab['conditions'] = $this->normalize_conditions( $tab );
 
 		if ( ! empty( $tab['sections'] ) ) {

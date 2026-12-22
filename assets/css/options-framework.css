@@ -1799,3 +1799,213 @@
 	padding: 14px 18px !important;
 	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18) !important;
 }
+
+/* ==========================================================================
+   Tab layout: vertical sidebar, tab groups and submit bar modes
+   ========================================================================== */
+
+/* Group separators in the default horizontal layout. The nav only becomes a
+   flex row when it actually contains separator elements, so pages without
+   groups keep the untouched WordPress nav-tab markup and styling. */
+.rl-options-page:not(.rl-options-page--tabs-vertical) .nav-tab-wrapper.rl-tabs-grouped {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: stretch;
+}
+
+.rl-options-page:not(.rl-options-page--tabs-vertical) .nav-tab-wrapper.rl-tabs-grouped > .rl-tabs-separator {
+	flex: 0 0 1px;
+	align-self: stretch;
+	width: 1px;
+	margin: 8px 6px;
+	background: #e2e4e7;
+}
+
+/* Vertical layout: sidebar card in column 1, form in column 2. */
+.rl-options-page.rl-options-page--tabs-vertical {
+	display: grid;
+	grid-template-columns: 220px minmax(0, 1fr);
+	column-gap: 20px;
+	align-items: start;
+}
+
+.rl-options-page.rl-options-page--tabs-vertical > .rl-page-header,
+.rl-options-page.rl-options-page--tabs-vertical > .notice,
+.rl-options-page.rl-options-page--tabs-vertical > .updated,
+.rl-options-page.rl-options-page--tabs-vertical > .error {
+	grid-column: 1 / -1;
+}
+
+/* No fixed grid-row: header and notices may add rows before the nav/form row. */
+.rl-options-page.rl-options-page--tabs-vertical > .nav-tab-wrapper {
+	grid-column: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	margin: 0;
+	padding: 6px 0;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 8px;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.rl-options-page.rl-options-page--tabs-vertical.rl-options-page--tabs-sticky > .nav-tab-wrapper {
+	position: sticky;
+	top: 32px;
+	max-height: calc(100vh - 60px);
+	overflow-y: auto;
+}
+
+.rl-options-page.rl-options-page--tabs-vertical > form {
+	grid-column: 2;
+	min-width: 0;
+}
+
+/* Keep form controls inside their field column: WordPress core gives inputs a
+   fixed 25em width, which overflows the narrower columns of the vertical and
+   collapsed layouts. */
+.rl-options-page.rl-options-page--tabs-vertical .rl-field-control {
+	min-width: 0;
+}
+
+.rl-options-page.rl-options-page--tabs-vertical .rl-field-control input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.rl-options-page.rl-options-page--tabs-vertical .rl-field-control select,
+.rl-options-page.rl-options-page--tabs-vertical .rl-field-control textarea {
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+.rl-options-page.rl-options-page--tabs-vertical .nav-tab-wrapper .nav-tab {
+	float: none;
+	position: relative;
+	display: block;
+	margin: 0;
+	padding: 11px 16px;
+	background: transparent;
+	border: 0;
+	border-bottom: 1px solid #f0f0f1;
+	border-radius: 0;
+	box-shadow: none;
+	color: #50575e;
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 1.4;
+	white-space: normal;
+	text-decoration: none;
+}
+
+.rl-options-page.rl-options-page--tabs-vertical .nav-tab-wrapper .nav-tab:last-of-type {
+	border-bottom: 0;
+}
+
+.rl-options-page.rl-options-page--tabs-vertical .nav-tab-wrapper .nav-tab:hover {
+	background: #f6f7f7;
+	color: #2271b1;
+}
+
+.rl-options-page.rl-options-page--tabs-vertical .nav-tab-wrapper .nav-tab.nav-tab-active,
+.rl-options-page.rl-options-page--tabs-vertical .nav-tab-wrapper .nav-tab.nav-tab-active:hover {
+	background: #f6f7f7;
+	color: #2271b1;
+	font-weight: 600;
+	box-shadow: inset 3px 0 0 #2271b1;
+}
+
+.rl-options-page.rl-options-page--tabs-vertical .nav-tab-wrapper .nav-tab:focus-visible {
+	outline: 2px dashed #2271b1;
+	outline-offset: -2px;
+}
+
+.rl-options-page.rl-options-page--tabs-vertical .nav-tab-wrapper .rl-tabs-separator {
+	flex: 0 0 auto;
+	height: 1px;
+	margin: 8px 14px;
+	background: #e2e4e7;
+}
+
+/* Submit button pinned at the foot of the vertical nav card. */
+.rl-options-page.rl-options-page--tabs-vertical .nav-tab-wrapper .rl-tabs-submit {
+	position: sticky;
+	bottom: 0;
+	z-index: 1;
+	padding: 12px 16px;
+	border-top: 1px solid #f0f0f1;
+	background: #fff;
+}
+
+.rl-options-page.rl-options-page--tabs-vertical .nav-tab-wrapper .rl-tabs-submit .button {
+	display: flex;
+	justify-content: center;
+	width: 100%;
+}
+
+/* Sticky submit bar: pins to the viewport bottom and docks under the panel
+   card when the form ends. Works in both layouts. */
+.rl-options-page.rl-options-page--submit-sticky .rl-submit-bar {
+	position: sticky;
+	bottom: 0;
+	z-index: 5;
+	margin-top: 0;
+}
+
+/* Below 1200px the vertical sidebar collapses into a wrapping horizontal
+   strip. Tabs that carry the framework's own section sidebar need that width
+   before their form controls would overflow. */
+@media screen and (max-width: 1199px) {
+	.rl-options-page.rl-options-page--tabs-vertical {
+		display: block;
+	}
+
+	.rl-options-page.rl-options-page--tabs-vertical > .nav-tab-wrapper,
+	.rl-options-page.rl-options-page--tabs-vertical.rl-options-page--tabs-sticky > .nav-tab-wrapper {
+		position: static;
+		max-height: none;
+		overflow: hidden;
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: stretch;
+		margin: 0 0 1.5rem;
+		padding: 0;
+	}
+
+	.rl-options-page.rl-options-page--tabs-vertical .nav-tab-wrapper .nav-tab {
+		flex: 0 0 auto;
+		border-right: 1px solid #f0f0f1;
+		border-bottom: 1px solid #f0f0f1;
+		white-space: nowrap;
+		line-height: 1.2;
+	}
+
+	.rl-options-page.rl-options-page--tabs-vertical .nav-tab-wrapper .nav-tab:last-of-type {
+		border-bottom: 1px solid #f0f0f1;
+	}
+
+	.rl-options-page.rl-options-page--tabs-vertical .nav-tab-wrapper .nav-tab.nav-tab-active,
+	.rl-options-page.rl-options-page--tabs-vertical .nav-tab-wrapper .nav-tab.nav-tab-active:hover {
+		box-shadow: inset 0 -3px 0 #2271b1;
+	}
+
+	.rl-options-page.rl-options-page--tabs-vertical .nav-tab-wrapper .rl-tabs-separator {
+		flex: 0 0 1px;
+		align-self: stretch;
+		width: 1px;
+		height: auto;
+		margin: 8px 0;
+	}
+
+	.rl-options-page.rl-options-page--tabs-vertical .nav-tab-wrapper .rl-tabs-submit {
+		position: static;
+		display: flex;
+		flex: 0 0 auto;
+		align-items: center;
+		margin-inline-start: auto;
+		padding: 6px 12px;
+		border-top: 0;
+		border-inline-start: 1px solid #f0f0f1;
+	}
+
+	.rl-options-page.rl-options-page--tabs-vertical .nav-tab-wrapper .rl-tabs-submit .button {
+		width: auto;
+	}
+}
